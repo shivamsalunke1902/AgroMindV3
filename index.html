@@ -1,0 +1,519 @@
+<!--
+README: Save this file as index.html and open in a modern browser (Chrome/Edge/Firefox).
+No build tools required. All dependencies are loaded via CDN.
+To simulate live sensors, click "Connect (Mock MQTT)". For print layout, use Prepare Poster (A3).
+-->
+<!doctype html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AgroMind — Intelligent Farming Dashboard (Pro Prototype)</title>
+  <!-- Fonts & CSS -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root{
+      --brand-600:#2D543B; /* deep green */
+      --accent:#D4B98E;   /* earthy accent */
+      --bg:#F9F9F7;
+      --muted:#718096;
+      --focus:3px solid rgba(45,84,59,0.18);
+    }
+    html,body{height:100%;}
+    body{font-family:Inter,system-ui,Arial, sans-serif;background:var(--bg);color:#111827;}
+    h1,h2,h3{font-family:Poppins,Inter, sans-serif}
+    /* accessible focus */
+    :focus{outline:none}
+    .focus-visible:focus{box-shadow:var(--focus);outline:none}
+    /* small utility for print-ready poster */
+    @media print{
+      body{background:white}
+      .no-print{display:none!important}
+      .print-hero{page-break-after:always}
+    }
+    /* simple animation safe for low-end devices */
+    .reveal{opacity:0;transform:translateY(8px);transition:opacity .45s ease,transform .45s ease}
+    .reveal.visible{opacity:1;transform:none}
+    /* responsive left nav collapse */
+    .nav-collapsed{transform:translateX(-100%)}
+  </style>
+</head>
+<body class="antialiased">
+  <!-- Top-level app wrapper -->
+  <div id="app" class="min-h-screen flex flex-col md:flex-row">
+
+    <!-- SIDEBAR (collapsible on mobile) -->
+    <aside id="sidebar" class="bg-white w-full md:w-72 p-5 md:p-6 shadow-lg md:shadow-none transition-transform z-20 md:z-0" aria-label="Main navigation">
+      <div class="flex items-center justify-between md:block mb-6">
+        <div>
+          <h1 class="text-2xl font-bold text-gray-800">AgroMind</h1>
+          <p class="text-xs text-gray-500 mt-1">Intelligent Farming • Demo</p>
+        </div>
+        <button id="mobileClose" class="md:hidden p-2 rounded-md focus-visible" aria-label="Close menu">✖</button>
+      </div>
+
+      <nav class="space-y-1" role="navigation" aria-label="Sections">
+        <a class="nav-link block py-2 px-3 rounded-md text-sm text-gray-700 hover:bg-gray-50 focus-visible" href="#overview">Overview</a>
+        <a class="nav-link block py-2 px-3 rounded-md text-sm text-gray-700 hover:bg-gray-50 focus-visible" href="#problem">Problem</a>
+        <a class="nav-link block py-2 px-3 rounded-md text-sm text-gray-700 hover:bg-gray-50 focus-visible" href="#features">Features</a>
+        <a class="nav-link block py-2 px-3 rounded-md text-sm text-gray-700 hover:bg-gray-50 focus-visible" href="#process">How It Works</a>
+        <a class="nav-link block py-2 px-3 rounded-md text-sm text-gray-700 hover:bg-gray-50 focus-visible" href="#impact">Impact</a>
+        <a class="nav-link block py-2 px-3 rounded-md text-sm text-gray-700 hover:bg-gray-50 focus-visible" href="#alerts">Alerts</a>
+      </nav>
+
+      <div class="mt-6 border-t pt-4 text-sm text-gray-600">
+        <div class="flex items-center justify-between mb-3">
+          <div class="text-xs">View as</div>
+          <div>
+            <select id="roleSelect" aria-label="Role select" class="rounded-md border px-2 py-1 text-sm">
+              <option value="farmer">Farmer View</option>
+              <option value="admin">Admin / Analyst</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between mb-2">
+          <div class="text-xs">Language</div>
+          <select id="langSelect" aria-label="Language select" class="rounded-md border px-2 py-1 text-sm">
+            <option value="en">English</option>
+            <option value="hi">हिंदी (Hindi)</option>
+            <option value="mr">मराठी (Marathi)</option>
+          </select>
+        </div>
+
+        <div class="mt-4 space-y-2">
+          <button id="connectBtn" class="w-full bg-[var(--brand-600)] text-white px-3 py-2 rounded-md text-sm focus-visible" aria-pressed="false">Connect (Mock MQTT)</button>
+          <button id="exportCSV" class="w-full bg-white border px-3 py-2 rounded-md text-sm">Export CSV</button>
+          <button id="printBtn" class="w-full bg-white border px-3 py-2 rounded-md text-sm no-print">Prepare Poster (A3)</button>
+        </div>
+      </div>
+
+      <div class="mt-6 text-xs text-gray-400 hidden md:block">© 2025 AgroMind • contact@agromind.com</div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 p-4 md:p-8" id="main" tabindex="0">
+
+      <!-- top bar for mobile: hamburger + quick KPIs -->
+      <div class="flex items-center justify-between mb-4 md:hidden">
+        <button id="openMenu" aria-label="Open menu" class="p-2 rounded-md focus-visible">☰</button>
+        <div class="flex gap-2">
+          <div class="bg-white p-2 rounded-md shadow-sm text-sm">
+            <div class="text-xs text-gray-500">Yield</div>
+            <div class="text-sm font-semibold text-[var(--brand-600)]">+25%</div>
+          </div>
+          <div class="bg-white p-2 rounded-md shadow-sm text-sm">
+            <div class="text-xs text-gray-500">Loss</div>
+            <div class="text-sm font-semibold text-gray-700">-50%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- OVERVIEW / HERO -->
+      <section id="overview" class="bg-white p-6 rounded-xl shadow mb-6 reveal" tabindex="-1">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold">AgroMind — Intelligent Farming for a Smarter Future</h2>
+            <p class="text-sm text-gray-600 mt-2 max-w-xl" id="mission">Empower farmers through IoT, AI, and localized support to increase yield, reduce losses, and improve livelihoods.</p>
+            <div class="mt-3 flex gap-3">
+              <button id="openChat" class="px-3 py-2 rounded-md bg-[var(--accent)] text-[var(--brand-600)] text-sm focus-visible">Open AgriChat Demo</button>
+              <button id="simulateAlert" class="px-3 py-2 rounded-md bg-white border text-sm">Simulate Alert</button>
+            </div>
+          </div>
+          <div class="flex gap-4 flex-wrap">
+            <!-- KPI cards -->
+            <div class="bg-white p-4 rounded-lg shadow min-w-[120px]">
+              <div class="text-xs text-gray-500">Crop Yield</div>
+              <div class="text-xl font-bold text-[var(--brand-600)]">+25%</div>
+            </div>
+            <div class="bg-white p-4 rounded-lg shadow min-w-[120px]">
+              <div class="text-xs text-gray-500">Loss Reduction</div>
+              <div class="text-xl font-bold text-gray-700">-50%</div>
+            </div>
+            <div class="bg-white p-4 rounded-lg shadow min-w-[120px]">
+              <div class="text-xs text-gray-500">Profitability</div>
+              <div class="text-xl font-bold text-gray-700">+40%</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PROBLEM SUMMARY + CHART -->
+      <section id="problem" class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6 reveal">
+        <div class="lg:col-span-2 bg-white p-6 rounded-xl shadow">
+          <h3 class="text-xl font-semibold mb-3">The Challenge — Why Farmers Need AgroMind</h3>
+          <ul class="space-y-2 text-sm text-gray-600">
+            <li>• Wrong crop selection for local soil & climate</li>
+            <li>• Resource mismanagement (water, fertilizers)</li>
+            <li>• Harvest & storage losses due to poor monitoring</li>
+            <li>• Market volatility and lack of price insight</li>
+            <li>• Limited access to timely guidance in local languages</li>
+          </ul>
+        </div>
+        <div class="bg-white p-6 rounded-xl shadow flex flex-col items-center">
+          <h4 class="text-lg font-semibold mb-2">Water Usage Efficiency</h4>
+          <div class="w-full h-40" style="max-width:320px"><canvas id="waterChart" aria-label="Water usage chart" role="img"></canvas></div>
+          <p class="text-xs text-gray-500 mt-2">Demo: shows effective vs wasted water.</p>
+        </div>
+      </section>
+
+      <!-- FEATURES master-detail -->
+      <section id="features" class="bg-white p-6 rounded-xl shadow mb-6 reveal">
+        <h3 class="text-xl font-semibold mb-4">Features — Click a feature to learn more</h3>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div id="featureList" class="col-span-1 md:col-span-1 space-y-3">
+            <!-- JS inserts feature cards -->
+          </div>
+          <div id="featureDetail" class="md:col-span-3 bg-gray-50 p-4 rounded-lg">
+            <div id="featureTitle" class="text-lg font-bold">Select a feature</div>
+            <div id="featureDesc" class="text-sm text-gray-600 mt-2">Details will appear here.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- HOW IT WORKS -->
+      <section id="process" class="bg-white p-6 rounded-xl shadow mb-6 reveal">
+        <h3 class="text-xl font-semibold mb-4">How It Works — Simple 4-step flow</h3>
+        <ol class="grid grid-cols-1 md:grid-cols-4 gap-4 text-center">
+          <li class="p-4 rounded-lg border"><div class="text-2xl">📡</div><div class="font-semibold mt-2">Data Collection</div><div class="text-xs text-gray-500 mt-1">Soil & IoT sensors</div></li>
+          <li class="p-4 rounded-lg border"><div class="text-2xl">🧠</div><div class="font-semibold mt-2">AI Predictions</div><div class="text-xs text-gray-500 mt-1">Yield & Price</div></li>
+          <li class="p-4 rounded-lg border"><div class="text-2xl">💬</div><div class="font-semibold mt-2">Farmer Interface</div><div class="text-xs text-gray-500 mt-1">Chatbot & Dashboard</div></li>
+          <li class="p-4 rounded-lg border"><div class="text-2xl">✅</div><div class="font-semibold mt-2">Decision Support</div><div class="text-xs text-gray-500 mt-1">Actionable alerts</div></li>
+        </ol>
+      </section>
+
+      <!-- IMPACT + CHART -->
+      <section id="impact" class="bg-white p-6 rounded-xl shadow mb-6 reveal">
+        <h3 class="text-xl font-semibold mb-4">Impact — Compare outcomes (Traditional vs AgroMind)</h3>
+        <div class="flex flex-col md:flex-row gap-4 items-start">
+          <div class="flex-1">
+            <div id="impactButtons" class="flex gap-2 flex-wrap mb-4"></div>
+            <div class="h-64"><canvas id="impactChart" aria-label="impact chart" role="img"></canvas></div>
+          </div>
+          <div class="w-full md:w-48 bg-gray-50 p-3 rounded-lg">
+            <h4 class="font-semibold">Quick facts</h4>
+            <ul class="text-sm text-gray-600 mt-2">
+              <li>• Predict shelf-life to reduce spoilage</li>
+              <li>• Price forecasts to maximize profit</li>
+              <li>• Local-language support for adoption</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ALERTS & NOTIFICATIONS + CHAT DEMO -->
+      <section id="alerts" class="grid grid-cols-1 md:grid-cols-3 gap-6 reveal mb-10">
+        <div class="md:col-span-2 bg-white p-4 rounded-xl shadow">
+          <div class="flex items-center justify-between mb-3">
+            <h4 class="font-semibold">Alerts & Notifications</h4>
+            <button id="clearAlerts" class="text-xs text-gray-500">Clear</button>
+          </div>
+          <ul id="alertList" class="space-y-2 text-sm text-gray-700" aria-live="polite"></ul>
+          <div class="mt-3 text-xs text-gray-400">Severity: High (red) • Medium (amber) • Info (blue)</div>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl shadow">
+          <h4 class="font-semibold">Farmer Support (Chat Demo)</h4>
+          <div id="chatBox" class="border mt-3 rounded p-3 h-60 overflow-auto text-sm bg-white"></div>
+          <div class="mt-2 flex gap-2">
+            <input id="chatInput" class="flex-1 px-2 py-1 border rounded" placeholder="Ask in local language..." aria-label="Chat input">
+            <button id="sendChat" class="px-3 py-1 rounded bg-[var(--brand-600)] text-white">Send</button>
+          </div>
+        </div>
+      </section>
+
+      <footer class="text-xs text-gray-500 pb-10">
+        AgroMind — Empowering Farmers, Securing the Future • contact@agromind.com • © 2025
+      </footer>
+    </main>
+  </div>
+
+  <!-- SERVICE WORKER SKELETON & PWA NOTES (place manifest.json + icons when ready) -->
+  <!-- TODO: move this to /sw.js and register from production. Add manifest.json and icons for full PWA. -->
+  <script>
+    /* Service Worker skeleton - production: put in /sw.js and register from main script.
+       In sw.js implement caching strategy and fallback for offline pages and cached sensor data. */
+    const swSkeleton = `// sw.js skeleton\nself.addEventListener('install', e => { self.skipWaiting(); });\nself.addEventListener('fetch', e => { /* respondWith cache-first or network-first here */ });`;
+    // End service worker note
+  </script>
+
+  <!-- APP SCRIPT: modular, well-commented -->
+  <script>
+    // ========== CONFIG & TRANSLATIONS ==========
+    const TRANSLATIONS = {
+      en: {
+        mission: 'Empower farmers through IoT, AI, and localized support to increase yield, reduce losses, and improve livelihoods.'
+      },
+      hi: { mission: 'किसानों को आय बढ़ाने, नुकसान घटाने और आजीविका सुधारने के लिए IoT, AI और स्थानीय सहायता के माध्यम से सशक्त बनाना।' },
+      mr: { mission: 'कृषकांना उत्पादन वाढवण्यासाठी, तोटा कमी करण्यासाठी आणि रोजगार सुधारण्यासाठी IoT, AI आणि स्थानिक समर्थनाद्वारे सशक्त करणे.' }
+    };
+
+    // Features data (master-detail)
+    const FEATURES = [
+      { id:'advisory', title:'AI-based Crop Advisory', icon:'🌱', detail:'Analyzes soil, climate & historical yield to recommend best crops and planting windows.' },
+      { id:'irrigation', title:'Smart Irrigation & Fertilizer Guidance', icon:'💧', detail:'Sensor-driven watering schedules and fertilizer timing to reduce waste.' },
+      { id:'chatbot', title:'24/7 AgriChatbot', icon:'🤖', detail:'Local-language chatbot delivering instant recommendations for pests, diseases and more.' },
+      { id:'monitoring', title:'IoT Harvest & Storage Monitoring', icon:'📦', detail:'Temperature & humidity monitoring in storage; instant alerts on deviations.' },
+      { id:'prediction', title:'Price & Shelf-life Prediction', icon:'📈', detail:'Market and shelf-life forecasts help decide when and where to sell.' },
+      { id:'dashboard', title:'Smart Dashboard', icon:'📱', detail:'All insights in one place — mobile and web friendly.' }
+    ];
+
+    // Impact demo metrics
+    const IMPACT = [
+      { id:'yield', label:'Crop Yield', trad:100, agro:125, color:'#2D543B' },
+      { id:'eff', label:'Resource Efficiency', trad:100, agro:130, color:'#8EBAD4' },
+      { id:'profit', label:'Profitability', trad:100, agro:140, color:'#D4B98E' },
+      { id:'loss', label:'Loss Reduction', trad:100, agro:50, color:'#E76F51' }
+    ];
+
+    // ========== APP STATE ==========
+    const state = { connected:false, role:'farmer', lang:'en', sensorInterval:null, alerts:[], debug:false };
+
+    // Accessibility helpers: manage focus-visible class
+    document.addEventListener('keydown', (e)=>{ if(e.key==='Tab') document.body.classList.add('user-is-tabbing'); });
+
+    // DOM refs
+    const sidebar = document.getElementById('sidebar');
+    const openMenu = document.getElementById('openMenu');
+    const mobileClose = document.getElementById('mobileClose');
+    const connectBtn = document.getElementById('connectBtn');
+    const exportCSV = document.getElementById('exportCSV');
+    const printBtn = document.getElementById('printBtn');
+    const roleSelect = document.getElementById('roleSelect');
+    const langSelect = document.getElementById('langSelect');
+    const featureList = document.getElementById('featureList');
+    const featureDetail = document.getElementById('featureDetail');
+    const impactButtons = document.getElementById('impactButtons');
+    const alertList = document.getElementById('alertList');
+    const simulateAlert = document.getElementById('simulateAlert');
+    const chatBox = document.getElementById('chatBox');
+    const chatInput = document.getElementById('chatInput');
+    const sendChat = document.getElementById('sendChat');
+    const openChat = document.getElementById('openChat');
+
+    // Mobile navigation
+    openMenu.addEventListener('click', ()=> sidebar.classList.remove('nav-collapsed'));
+    mobileClose.addEventListener('click', ()=> sidebar.classList.add('nav-collapsed'));
+
+    // Role & language
+    roleSelect.addEventListener('change', (e)=>{ state.role = e.target.value; applyRole(); });
+    langSelect.addEventListener('change', (e)=>{ state.lang = e.target.value; applyLanguage(); });
+
+    function applyRole(){
+      // Demo: toggle visibility of advanced widgets
+      if(state.role==='admin'){
+        document.querySelectorAll('.admin-only').forEach(el=>el.classList.remove('hidden'));
+      } else {
+        document.querySelectorAll('.admin-only').forEach(el=>el.classList.add('hidden'));
+      }
+    }
+
+    function applyLanguage(){
+      const t = TRANSLATIONS[state.lang] || TRANSLATIONS.en;
+      document.getElementById('mission').textContent = t.mission;
+    }
+
+    // Populate features master list
+    function renderFeatures(){
+      featureList.innerHTML = '';
+      FEATURES.forEach(f=>{
+        const btn = document.createElement('button');
+        btn.className = 'w-full text-left p-2 rounded border hover:bg-gray-50 focus-visible';
+        btn.innerHTML = `<div class="flex items-center gap-3"><div class="text-2xl">${f.icon}</div><div><div class="font-semibold">${f.title}</div><div class="text-xs text-gray-500">Click to open details</div></div></div>`;
+        btn.addEventListener('click', ()=> updateFeatureDetail(f.id));
+        featureList.appendChild(btn);
+      });
+      // default
+      updateFeatureDetail(FEATURES[0].id);
+    }
+
+    function updateFeatureDetail(id){
+      const f = FEATURES.find(x=>x.id===id);
+      featureDetail.querySelector('#featureTitle')?.remove();
+      featureDetail.innerHTML = `<div id="featureTitle" class="text-lg font-bold">${f.icon} ${f.title}</div><div id="featureDesc" class="text-sm text-gray-600 mt-2">${f.detail}</div>`;
+    }
+
+    // Charts: lazy-init helpers
+    let waterChart, impactChart;
+    function initWaterChart(){
+      const ctx = document.getElementById('waterChart').getContext('2d');
+      waterChart = new Chart(ctx, {
+        type:'doughnut',
+        data:{labels:['Used','Wasted'],datasets:[{data:[70,30],backgroundColor:['#2D543B','#8EBAD4'],borderWidth:0}]},
+        options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}}
+      });
+    }
+
+    function initImpactChart(){
+      const ctx = document.getElementById('impactChart').getContext('2d');
+      impactChart = new Chart(ctx,{type:'bar',data:{labels:['Traditional','AgroMind'],datasets:[{data:[100,125],backgroundColor:'#2D543B'}]},options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:true}}}});
+    }
+
+    // Impact buttons
+    function renderImpactButtons(){
+      IMPACT.forEach(m=>{
+        const b = document.createElement('button');
+        b.className = 'px-3 py-1 rounded bg-gray-200 text-xs';
+        b.textContent = m.label;
+        b.addEventListener('click', ()=>{
+          impactChart.data.datasets[0].data = [m.trad,m.agro];
+          impactChart.data.datasets[0].backgroundColor = m.color;
+          impactChart.update();
+        });
+        impactButtons.appendChild(b);
+      });
+    }
+
+    // ========== MOCK SENSOR STREAM (Mock MQTT) ==========
+    // Sample sensor payload:
+    // { topic: 'farm/12/sensor', payload: { ts:162..., temp:29.4, hum:64, moisture:23 } }
+    function startMockSensors(){
+      if(state.sensorInterval) return;
+      state.sensorInterval = setInterval(()=>{
+        const msg = {
+          ts: Date.now(),
+          temp: (20 + Math.random()*12).toFixed(1),
+          hum: (40 + Math.random()*40).toFixed(0),
+          moisture: (10 + Math.random()*80).toFixed(0)
+        };
+        handleSensorMessage(msg);
+      }, 2500);
+      connectBtn.textContent = 'Disconnect (Mock MQTT)';
+      connectBtn.setAttribute('aria-pressed','true');
+      state.connected = true;
+    }
+
+    function stopMockSensors(){
+      clearInterval(state.sensorInterval); state.sensorInterval=null; state.connected=false;
+      connectBtn.textContent = 'Connect (Mock MQTT)'; connectBtn.setAttribute('aria-pressed','false');
+    }
+
+    connectBtn.addEventListener('click',()=>{
+      if(!state.connected) startMockSensors(); else stopMockSensors();
+    });
+
+    // Handle incoming sensor message
+    function handleSensorMessage(msg){
+      // Update charts & create alerts only when significant
+      // Store to localStorage as fallback
+      const history = JSON.parse(localStorage.getItem('sensor_history')||'[]');
+      history.push(msg);
+      if(history.length>200) history.shift();
+      localStorage.setItem('sensor_history',JSON.stringify(history));
+
+      // Demo: create alert when temp>30 or moisture<20
+      if(msg.temp>30 || msg.moisture<20){
+        pushAlert({level: msg.temp>30? 'high':'medium', text:`Sensor alert: temp ${msg.temp}°C moisture ${msg.moisture}%`});
+      }
+
+      // Optionally update a small realtime widget (not heavy)
+      // TODO: connect to a time-series chart / server
+    }
+
+    // Alerts list
+    function pushAlert(a){
+      state.alerts.unshift({...a, id:Date.now()});
+      if(state.alerts.length>50) state.alerts.pop();
+      renderAlerts();
+      // Optionally show browser notification (requires permission)
+    }
+    function renderAlerts(){
+      alertList.innerHTML = '';
+      state.alerts.forEach(al=>{
+        const li = document.createElement('li');
+        const color = al.level==='high'? 'text-red-600' : al.level==='medium'? 'text-yellow-600':'text-blue-600';
+        li.innerHTML = `<div class="flex justify-between items-start"><div><span class="${color} font-semibold mr-2">●</span><span>${al.text}</span></div><div class="text-xs text-gray-400">${new Date(al.id).toLocaleTimeString()}</div></div>`;
+        alertList.appendChild(li);
+      });
+    }
+
+    document.getElementById('clearAlerts').addEventListener('click', ()=>{ state.alerts=[]; renderAlerts(); });
+    simulateAlert.addEventListener('click', ()=> pushAlert({level:'high', text:'Simulated critical storage temp rise'}));
+
+    // ========== CHAT DEMO (hardcoded Q&A) ==========
+    const SAMPLE_QA = [
+      {q:'My tomato leaves have spots', a:'Likely early blight. Remove infected leaves and apply recommended fungicide. Use crop advisory for exact dosage.'},
+      {q:'When should I harvest wheat?', a:'When grain moisture drops below ~14% and heads turn golden-brown. We will send harvest alerts per field.'}
+    ];
+    function appendChat(role,msg){
+      const div = document.createElement('div');
+      div.className = role==='user'? 'text-right text-sm':'text-left text-sm';
+      div.innerHTML = `<div class="inline-block p-2 rounded ${role==='user'? 'bg-[var(--brand-600)] text-white':'bg-gray-100 text-gray-800'}">${msg}</div>`;
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+    sendChat.addEventListener('click', ()=>{
+      const q = chatInput.value.trim(); if(!q) return; appendChat('user',q); chatInput.value='';
+      // naive matching
+      const found = SAMPLE_QA.find(x=>q.toLowerCase().includes(x.q.split(' ')[0].toLowerCase()));
+      setTimeout(()=> appendChat('bot', found? found.a : 'Thanks — our agriexpert suggests: check soil moisture and contact local extension.'));
+    });
+    openChat.addEventListener('click', ()=>{
+      chatBox.innerHTML=''; appendChat('bot','Hello! I am AgroBot. Ask a farming question.');
+    });
+
+    // Export CSV: sample data export for poster
+    exportCSV.addEventListener('click', ()=>{
+      const history = JSON.parse(localStorage.getItem('sensor_history')||'[]');
+      let csv = 'timestamp,temp,hum,moisture\n';
+      history.forEach(r=>{ csv += `${new Date(r.ts).toISOString()},${r.temp},${r.hum},${r.moisture}\n`; });
+      const blob = new Blob([csv],{type:'text/csv'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download='sensor_history.csv'; a.click(); URL.revokeObjectURL(url);
+    });
+
+    // Print / prepare poster
+    printBtn.addEventListener('click', ()=>{
+      // minimal reflow: hide interactive parts for print
+      document.querySelectorAll('.no-print').forEach(el=>el.classList.add('hidden'));
+      window.print();
+      document.querySelectorAll('.no-print').forEach(el=>el.classList.remove('hidden'));
+    });
+
+    // ========== INIT ==========
+    function init(){
+      renderFeatures(); initWaterChart(); initImpactChart(); renderImpactButtons(); applyLanguage();
+      // reveal on load
+      document.querySelectorAll('.reveal').forEach((el,i)=> setTimeout(()=> el.classList.add('visible'), 120*i));
+
+      // keyboard accessible skip: enable focus-visible styles
+      document.body.addEventListener('keydown', (e)=>{ if(e.key==='/' ) document.getElementById('chatInput').focus(); });
+
+      // Hash navigation for deep-link
+      document.querySelectorAll('a.nav-link').forEach(a=>{
+        a.addEventListener('click', (ev)=>{
+          ev.preventDefault(); const id = a.getAttribute('href').substring(1); document.getElementById(id)?.scrollIntoView({behavior:'smooth'});
+        });
+      });
+
+      // Developer helpers: debug toggle
+      window.AGROMIND = { state, pushAlert, handleSensorMessage };
+    }
+
+    init();
+
+    // ========== SECURITY & DEPLOY NOTES (comments) ==========
+    /* SECURITY (where to integrate):
+      - Authentication: Use OAuth2 / OpenID Connect for users, and JWT for API tokens. Implement server-side session validation.
+      - Authorization: Role-based access (farmer vs admin) enforced server-side.
+      - Transport: Enforce HTTPS/TLS for all API and MQTT over WebSocket (wss://).
+      - Data encryption: Encrypt sensitive data at rest using server-side KMS (AES-256). Use field-level encryption for PII.
+      - Input validation: All sensor and user inputs must be validated and sanitized server-side to prevent injection.
+    */
+
+    // ========== TODOs for production hooks ==========
+    // TODO: Replace mock sensor functions with WebSocket/MQTT client (e.g. Eclipse Paho JS, or MQTT over WebSocket)
+    // TODO: Hook Chart updates to time-series backend (InfluxDB/Timescale) and add real authentication
+    // TODO: Add server-side APIs: /api/sensor (POST), /api/alerts (GET/POST), /api/market (GET)
+
+    // ========== Deployment checklist (3 lines) ==========
+    /*
+      1) CI/CD: build pipeline -> run linters, unit tests, bundle assets, deploy to CDN or static host
+      2) HTTPS + Secrets: enable TLS, store secrets in secure vault (do not commit keys), env-config for API endpoints
+      3) Monitoring: enable server logs/alerts, application performance monitoring and error reporting
+    */
+  </script>
+</body>
+</html>
